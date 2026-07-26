@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Location Picker</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.1/dist/leaflet.css" />
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: #f4f6fb;
+        color: #1f2937;
+      }
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      .panel {
+        background: white;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        margin-bottom: 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.3fr 0.7fr;
+        gap: 20px;
+      }
+      #map {
+        height: 480px;
+        border-radius: 12px;
+        background: #e5e7eb;
+      }
+      input, button {
+        width: 100%;
+        padding: 10px 12px;
+        margin-top: 8px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+      button:hover { background: #1d4ed8; }
+      ul { padding-left: 18px; }
+      li { margin-bottom: 8px; }
+      .status { margin-top: 10px; color: #2563eb; font-weight: 600; }
+      @media (max-width: 800px) {
+        .grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="panel">
+        <h1>Choose a location on the map</h1>
+        <p>Click anywhere on the map, fill in a label, and save it to the backend.</p>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <div id="map"></div>
+        </div>
+        <div class="panel">
+          <h2>Selected location</h2>
+          <label>
+            Name
+            <input id="name" placeholder="e.g. Office" />
+          </label>
+          <label>
+            Latitude
+            <input id="latitude" readonly />
+          </label>
+          <label>
+            Longitude
+            <input id="longitude" readonly />
+          </label>
+          <button id="saveBtn">Save location</button>
+          <div id="status" class="status"></div>
+
+          <h3>Saved locations</h3>
+          <ul id="locationsList"></ul>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.1/dist/leaflet.js"></script>
+    <script>
+      let selectedLocation = null;
+      let marker = null;
+      const statusEl = document.getElementById('status');
+      const locationsList = document.getElementById('locationsList');
+      const nameInput = document.getElementById('name');
+      const latitudeInput = document.getElementById('latitude');
+      const longitudeInput = document.getElementById('longitude');
+
+      async function loadLocations() {
+        const response = await fetch('/api/locations');
+        const data = await response.json();
+        locationsList.innerHTML = '';
+        data.forEach((location) => {
+          const item = document.createElement('li');
+          item.textContent = `${location.name} — ${location.latitude}, ${location.longitude}`;
+          locationsList.appendChild(item);
+        });
+      }
+
+      function initMap() {
+        const map = L.map('map').setView([40.7128, -74.006], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        map.on('click', (event) => {
+          selectedLocation = {
+            latitude: event.latlng.lat,
+            longitude: event.latlng.lng
+          };
+
+          if (marker) {
+            marker.remove();
+          }
+
+          marker = L.marker([selectedLocation.latitude, selectedLocation.longitude]).addTo(map);
+          latitudeInput.value = selectedLocation.latitude.toFixed(6);
+          longitudeInput.value = selectedLocation.longitude.toFixed(6);
+          statusEl.textContent = 'Location selected. Add a name and save it.';
+        });
+      }
+
+      document.getElementById('saveBtn').addEventListener('click', async () => {
+        if (!selectedLocation) {
+          statusEl.textContent = 'Please click a point on the map first.';
+          return;
+        }
+
+        const payload = {
+          name: nameInput.value.trim() || 'Untitled location',
+          latitude: selectedLocation.latitude,
+          longitude: selectedLocation.longitude
+        };
+
+        const response = await fetch('/api/locations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (response.ok) {
+          statusEl.textContent = `Saved ${result.name}`;
+          nameInput.value = '';
+          latitudeInput.value = '';
+          longitudeInput.value = '';
+          selectedLocation = null;
+          if (marker) {
+            marker.remove();
+            marker = null;
+          }
+          await loadLocations();
+        } else {
+          statusEl.textContent = result.error || 'Failed to save location';
+        }
+      });
+
+      initMap();
+      loadLocations();
+    </script>
+  </body>
+</html>

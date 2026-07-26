@@ -1,0 +1,13 @@
+{
+  "name": "map-location-picker",
+  "version": "1.0.0",
+  "description": "A simple website for selecting locations on a map and storing them on the backend",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
